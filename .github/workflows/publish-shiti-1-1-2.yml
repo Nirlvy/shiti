@@ -1,0 +1,63 @@
+name: Publish Shiti 1.1.2
+'on':
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-shiti-1-1-2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Nirlvy/shiti' && github.event.before == 'ff9785cdd7a0803ab5a4afae001f3f1bcde60b10'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Nirlvy/shiti
+      SOURCE: ff9785cdd7a0803ab5a4afae001f3f1bcde60b10
+      BLOB: ec796dcfc1945b905741d5cc580fd58054154829
+      APK: Shiti-1.1.2.apk
+      SHA256: 5aa31c9e45f94e448996cebee91775026c8c9d18776ed59c94793e7ec72ed7bb
+    steps:
+      - name: Verify the signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/git/blobs/$BLOB" --jq '.content' | base64 --decode > "$APK"
+          printf '%s  %s\n' "$SHA256" "$APK" | sha256sum --check
+          test "$(git hash-object "$APK")" = "$BLOB"
+          unzip -tq "$APK"
+      - name: Publish the verified file with the matching source tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >notes.md <<'NOTES'
+          ## 拾题 1.1.2
+
+          在下方 Assets 中下载 **Shiti-1.1.2.apk**，适用于 Android 8.0 及以上。使用同一签名的旧版可以直接覆盖安装，保留本地题库、错题和进度。
+
+          - 导入 XLS、XLSX 或 CSV，自定义随机练习中的错题比例。
+          - 支持单选、多选、判断、限时考试和独立的纯看题模式。
+          - 本版重绘玻璃选项卡，去掉文字后面的浅色横条，答题时保持顶栏和底栏固定。
+
+          应用无需联网，内置 12 道示例题和 Excel 导入模板。
+
+          [使用说明](https://github.com/Nirlvy/shiti/blob/v1.1.2/README.md) · [下载 Excel 模板](https://github.com/Nirlvy/shiti/raw/refs/tags/v1.1.2/app/src/main/assets/template.xlsx)
+
+          **APK SHA-256**
+
+          ```text
+          5aa31c9e45f94e448996cebee91775026c8c9d18776ed59c94793e7ec72ed7bb
+          ```
+          NOTES
+          gh release create v1.1.2 "$APK" --target "$SOURCE" --title "拾题 1.1.2" --notes-file notes.md --latest
+      - name: Download the published asset and compare every byte
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.1.2 --json tagName,url,isDraft,assets
+          test "$(gh release view v1.1.2 --json isDraft --jq .isDraft)" = false
+          test "$(gh api "repos/$GH_REPO/commits/v1.1.2" --jq .sha)" = "$SOURCE"
+          mkdir -p verify
+          gh release download v1.1.2 --pattern "$APK" --dir verify
+          printf '%s  %s\n' "$SHA256" "verify/$APK" | sha256sum --check
+          cmp -- "$APK" "verify/$APK"
