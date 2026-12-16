@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'cn.shiti.glass'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cn.shiti.glass'
+        minSdk 26
+        targetSdk 35
+        versionCode 4
+        versionName '1.1.2'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+android.testOptions.unitTests.includeAndroidResources = true
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
