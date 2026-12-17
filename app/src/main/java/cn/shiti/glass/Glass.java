@@ -332,10 +332,16 @@ abstract class Glass extends Activity {
   }
 
   LinearLayout button(String label, String icon, boolean primary, Runnable action) {
+    return button(label, icon, primary, null, action);
+  }
+
+  LinearLayout button(
+      String label, String icon, boolean primary, TextView caption, Runnable action) {
     LinearLayout v = row();
     v.setGravity(Gravity.CENTER);
     v.setMinimumHeight(d(52));
-    pad(v, 14, 12);
+    if (caption == null) pad(v, 14, 12);
+    else pad(v, 7, 2);
     if (primary) {
       GradientDrawable g =
           new GradientDrawable(
@@ -355,7 +361,13 @@ abstract class Glass extends Activity {
       gap(v, 8);
     }
     TextView text = center(txt(label, 16, color, true));
-    add(v, text, W, W, 0);
+    if (caption == null) add(v, text, W, W, 0);
+    else {
+      LinearLayout lines = add(v, col(), W, W, 0);
+      lines.setGravity(Gravity.CENTER);
+      add(lines, text, W, W, 0);
+      add(lines, caption, W, W, 1);
+    }
     return tap(v, action);
   }
 

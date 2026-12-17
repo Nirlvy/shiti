@@ -555,6 +555,8 @@ abstract class Dashboard extends Glass {
     divider(options, 5, 5);
     toggle(options, "界面动效", "motion", true);
     toggle(options, "答题触感", "haptic", true);
+    divider(options, 5, 0);
+    AdvanceSettings.addTo(this, options);
     LinearLayout data = card(body, 15);
     pad(data, 16, 9);
     if (stat != null) {
@@ -564,21 +566,29 @@ abstract class Dashboard extends Glass {
       divider(data, 5, 5);
     }
     item(data, "import", "恢复题库备份", "恢复为独立题库", blue, 0, () -> export(RESTORE));
-    fill(body, center(small("拾题  1.1.3     离线版")), 23);
+    fill(body, center(small("拾题  1.1.4     离线版")), 23);
   }
 
   Switch toggle(LinearLayout p, String s, String key, boolean fallback) {
+    return switchRow(
+        p,
+        s,
+        prefs.getBoolean(key, fallback),
+        (v, b) -> {
+          prefs.edit().putBoolean(key, b).apply();
+          if (key.equals("motion")) colors();
+        });
+  }
+
+  Switch switchRow(
+      LinearLayout p, String s, boolean checked, CompoundButton.OnCheckedChangeListener changed) {
     LinearLayout r = fill(p, row(), 3);
     r.setMinimumHeight(d(48));
     flex(r, txt(s, 15, ink, false), W);
     Switch t = add(r, new Switch(this), W, W, 0);
     t.setContentDescription(s);
-    t.setChecked(prefs.getBoolean(key, fallback));
-    t.setOnCheckedChangeListener(
-        (v, b) -> {
-          prefs.edit().putBoolean(key, b).apply();
-          if (key.equals("motion")) colors();
-        });
+    t.setChecked(checked);
+    t.setOnCheckedChangeListener(changed);
     r.setOnClickListener(v -> t.toggle());
     return t;
   }

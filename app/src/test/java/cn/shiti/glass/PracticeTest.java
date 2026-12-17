@@ -296,6 +296,11 @@ public class PracticeTest {
   @Test
   public void stationaryFrameAndLongOptions() throws Exception {
     Import.Batch b = initSample();
+    // Compare every footer pixel in manual mode. The timed subtitle changes on interaction.
+    hit("练习设置");
+    hit("答对后自动下一题");
+    a.onBackPressed();
+    assertEquals(-1, AdvanceSettings.delay(a.prefs));
     a.area.setPadding(0, 62, 0, 46);
     int w = 640, h = 1136;
     for (int i = 0; i < 3; i++) {
@@ -656,6 +661,242 @@ public class PracticeTest {
     hit("模拟考试");
     assertNotNull(byText(a.root, "考试时长（分钟）"));
     assertNull(byText(a.root, "混入旧错题"));
+  }
+
+  private Round playSample(Import.Batch batch, int mode, int index) {
+    Round r = new Round(a.current, mode, batch.items, false, 10, "", 0);
+    r.pos = index;
+    a.session = r;
+    a.store.save(r);
+    a.quiz(false);
+    measure(780, 1688);
+    return r;
+  }
+
+  private void elapse(long ms) {
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
+  }
+
+  @Test
+  public void correctAnswersAdvanceOnceAfterFeedback() throws Exception {
+    Import.Batch batch = initSample();
+    Round r = playSample(batch, SMART, 0);
+    int[] top = bounds(a.fixedTop), bottom = bounds(a.fixedBottom);
+    hit("水星");
+    assertTrue(r.locked[0]);
+    assertNotNull(byText(a.root, "回答正确"));
+    assertNotNull(byText(a.root, "1 秒后跳转"));
+    assertEquals(1, a.store.stat(a.current).tries);
+    elapse(999);
+    assertEquals(0, r.pos);
+    elapse(1);
+    measure(780, 1688);
+    assertEquals(1, r.pos);
+    assertEquals(1, a.store.round(a.current).pos);
+    assertArrayEquals(top, bounds(a.fixedTop));
+    assertArrayEquals(bottom, bounds(a.fixedBottom));
+    hit("2");
+    hit("6");
+    elapse(1500);
+    assertFalse(r.locked[1]);
+    assertEquals(1, r.pos);
+    hit("提交答案");
+    assertNotNull(byText(a.root, "回答正确"));
+    elapse(1000);
+    assertEquals(2, r.pos);
+    hit("错误");
+    elapse(3000);
+    assertEquals(2, r.pos);
+    assertNotNull(byText(a.root, "回答错误"));
+    assertEquals(3, a.store.stat(a.current).tries);
+    assertEquals(1, a.store.stat(a.current).errors);
+    assertEquals(1, a.store.stat(a.current).weak);
+  }
+
+  @Test
+  public void immediateModeCommitsBeforeLeavingAndStopsOnLast() throws Exception {
+    Import.Batch batch = initSample();
+    hit("练习设置");
+    hit("立即");
+    assertEquals(0, AdvanceSettings.delay(a.prefs));
+    Round r = playSample(batch, ORDER, 0);
+    View old = byText(a.root, "水星");
+    int generation = a.activityToken;
+    hit("水星");
+    assertEquals(1, r.pos);
+    assertEquals(1, a.store.round(a.current).pos);
+    assertTrue(a.store.round(a.current).locked[0]);
+    assertNull(byText(a.root, "回答正确"));
+    assertEquals(1f, a.body.getAlpha(), 0f);
+    old.performClick();
+    a.submit(batch.items.get(0), generation);
+    assertEquals(1, a.store.stat(a.current).tries);
+    hit("2");
+    hit("6");
+    assertEquals(1, r.pos);
+    hit("提交答案");
+    assertEquals(2, r.pos);
+    hit("正确");
+    assertEquals(3, r.pos);
+    assertEquals(3, a.store.stat(a.current).tries);
+    hit("太阳");
+    assertEquals(3, r.pos);
+    assertNotNull(byText(a.root, "回答错误"));
+    assertEquals(1, a.store.stat(a.current).errors);
+    int last = r.ids.length - 1;
+    a.go(last);
+    Question q = batch.items.get(last);
+    r.picks[last] = q.answer;
+    a.submit(q, a.activityToken);
+    elapse(3000);
+    assertEquals(last, r.pos);
+    assertFalse(r.done);
+    assertNotNull(byText(a.root, "回答正确"));
+    hit("查看本组结果");
+    assertTrue(a.store.round(a.current).done);
+    assertEquals(5, a.store.stat(a.current).tries);
+  }
+
+  @Test
+  public void viewingExplanationOrNavigatingStopsTheTimer() throws Exception {
+    Import.Batch batch = initSample();
+    hit("练习设置");
+    hit("0.5 秒");
+    Round r = playSample(batch, RANDOM, 0);
+    hit("水星");
+    measure(780, 1688);
+    assertNotNull(byText(a.root, "0.5 秒后跳转"));
+    int[] next = bounds(byText(a.root, "下一题"));
+    int[] top = bounds(a.fixedTop), bottom = bounds(a.fixedBottom);
+    hit("查看解析  ↓");
+    measure(780, 1688);
+    assertNotNull(byText(a.root, "点击继续"));
+    assertArrayEquals(next, bounds(byText(a.root, "下一题")));
+    assertArrayEquals(top, bounds(a.fixedTop));
+    assertArrayEquals(bottom, bounds(a.fixedBottom));
+    elapse(1000);
+    assertEquals(0, r.pos);
+    hit("下一题");
+    hit("2");
+    hit("6");
+    hit("提交答案");
+    elapse(400);
+    hit("下一题");
+    elapse(1000);
+    assertEquals(2, r.pos);
+    hit("正确");
+    hit("上一题");
+    elapse(1000);
+    assertEquals(1, r.pos);
+    hit("下一题");
+    elapse(1000);
+    assertEquals(2, r.pos);
+    assertNull(byText(a.root, "0.5 秒后跳转"));
+    assertEquals(3, a.store.stat(a.current).tries);
+  }
+
+  @Test
+  public void touchExitAndPauseCannotSkipAQuestion() throws Exception {
+    Import.Batch batch = initSample();
+    Round r = playSample(batch, WRONG, 0);
+    hit("水星");
+    elapse(950);
+    long now = android.os.SystemClock.uptimeMillis();
+    MotionEvent touch = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 6, 6, 0);
+    a.dispatchTouchEvent(touch);
+    touch.setAction(MotionEvent.ACTION_CANCEL);
+    a.dispatchTouchEvent(touch);
+    touch.recycle();
+    elapse(2000);
+    assertEquals(0, r.pos);
+    r = playSample(batch, FAV, 2);
+    hit("正确");
+    hit("保存并退出");
+    a.resumeRound();
+    elapse(2000);
+    assertEquals(2, a.session.pos);
+    assertTrue(a.session.locked[2]);
+    assertEquals(2, a.store.stat(a.current).tries);
+    r = playSample(batch, RANDOM, 0);
+    hit("水星");
+    a.onPause();
+    elapse(2000);
+    assertEquals(0, r.pos);
+    assertEquals(0, a.store.round(a.current).pos);
+    assertEquals(3, a.store.stat(a.current).tries);
+  }
+
+  @Test
+  public void customSecondsAndOffAreSharedAcrossSettings() throws Exception {
+    Import.Batch batch = initSample();
+    assertEquals(1000, AdvanceSettings.delay(a.prefs));
+    a.tab(3);
+    hit("自定义");
+    elapse(0);
+    android.app.AlertDialog dialog =
+        org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+    edits.clear();
+    findFields(dialog.getWindow().getDecorView());
+    assertEquals(1, edits.size());
+    EditText field = edits.get(0);
+    field.setText("60.01");
+    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    assertTrue(dialog.isShowing());
+    assertNotNull(field.getError());
+    assertEquals(1000, AdvanceSettings.delay(a.prefs));
+    field.setText("1.25");
+    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    assertFalse(dialog.isShowing());
+    assertEquals(1250, AdvanceSettings.delay(a.prefs));
+    a.config(RANDOM, "", 0);
+    assertTrue(byText(a.root, "1.25 秒").isSelected());
+    hit("答对后自动下一题");
+    assertEquals(-1, AdvanceSettings.delay(a.prefs));
+    Round r = playSample(batch, SMART, 0);
+    hit("水星");
+    elapse(3000);
+    assertEquals(0, r.pos);
+    a.tab(3);
+    hit("答对后自动下一题");
+    assertEquals(1250, AdvanceSettings.delay(a.prefs));
+    r = playSample(batch, SMART, 2);
+    hit("正确");
+    long due = android.os.SystemClock.uptimeMillis() + 1250;
+    assertNotNull(byText(a.root, "1.25 秒后跳转"));
+    elapse(250);
+    assertNotNull(byText(a.root, "1 秒后跳转"));
+    // Rendering the updated label can advance Robolectric's clock by a frame.
+    // Sample on the main queue immediately before and at the original deadline.
+    int[] positions = {-1, -1};
+    a.handler.postAtTime(() -> positions[0] = a.session.pos, due - 1);
+    a.handler.postAtTime(() -> positions[1] = a.session.pos, due);
+    elapse(due - android.os.SystemClock.uptimeMillis());
+    assertArrayEquals(new int[] {2, 3}, positions);
+    assertEquals(3, r.pos);
+    a.config(EXAM, "", 0);
+    assertNull(byText(a.root, "答对后自动下一题"));
+    a.config(STUDY, "", 0);
+    assertNull(byText(a.root, "答对后自动下一题"));
+    r = playSample(batch, STUDY, 0);
+    elapse(3000);
+    assertEquals(0, r.pos);
+    assertNotNull(byText(a.root, "参考答案"));
+    r = playSample(batch, EXAM, 0);
+    hit("水星");
+    elapse(3000);
+    assertEquals(0, r.pos);
+    assertFalse(r.locked[0]);
+    assertNull(byText(a.root, "回答正确"));
+  }
+
+  @Test
+  public void secondsParsing() {
+    assertEquals(0, AdvanceSettings.parseMillis("0"));
+    assertEquals(50, AdvanceSettings.parseMillis(".05"));
+    assertEquals(250, AdvanceSettings.parseMillis("0,25"));
+    assertEquals(60000, AdvanceSettings.parseMillis("60.00"));
+    for (String invalid : new String[] {"", ".", "-1", "0.001", "60.01", "1e2", "NaN", "9999999"})
+      assertEquals(invalid, -1, AdvanceSettings.parseMillis(invalid));
   }
 
   Bitmap drawCard(ChoiceCard card, int width) {

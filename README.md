@@ -2,7 +2,7 @@
 
 **把自己的 Excel 或 CSV 题库装进手机，离线刷题。** 拾题是一款原生 Android 应用，支持单选、多选和判断题。无需注册，应用不申请联网权限。
 
-[**下载 Android 安装包 · v1.1.3**](https://github.com/Nirlvy/shiti/releases/download/v1.1.3/Shiti-1.1.3.apk) · [版本说明](https://github.com/Nirlvy/shiti/releases/tag/v1.1.3) · [Excel 导入模板](https://github.com/Nirlvy/shiti/raw/refs/heads/main/app/src/main/assets/template.xlsx) · [CSV 示例](app/src/main/assets/demo.csv)
+[**下载 Android 安装包 · v1.1.4**](https://github.com/Nirlvy/shiti/releases/download/v1.1.4/Shiti-1.1.4.apk) · [版本说明](https://github.com/Nirlvy/shiti/releases/tag/v1.1.4) · [Excel 导入模板](https://github.com/Nirlvy/shiti/raw/refs/heads/main/app/src/main/assets/template.xlsx) · [CSV 示例](app/src/main/assets/demo.csv)
 
 <p align="center">
   <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="31%" alt="首页显示已刷题数、正确率和继续练习入口"></a>
@@ -15,7 +15,17 @@
 1. 在 **Android 8.0 及以上**设备上安装 APK。打开后，点「先试练 12 道示例题」即可体验。已有题库时，点「选择表格」导入。
 2. 在「导入预览」核对工作表、题型和答案。列名没有认对时，点「调整列」手动指定，再点「确认导入」。已有题库可以追加题目。
 3. 在首页选「随机刷题」，进入[练习设置](docs/screenshots/settings.png)调整每组题数、分类、题型和「混入旧错题」的比例。要切换练习模式，返回首页选择即可。例如一组 10 题、比例 30%，新题和错题都充足时，会抽 7 道新题和 3 道旧错题，同一组内不重复。
-4. 单选和判断题点选后立即判题，多选题选好后点「提交答案」。[答对](docs/screenshots/correct.png)和[答错](docs/screenshots/feedback.png)后都能点左下角「查看解析」。题目较长时，只需滚动中间区域，顶栏和底部按钮留在原位。
+4. 单选和判断题点选后立即判题，多选题选好后点「提交答案」。[答对](docs/screenshots/correct.png)后默认停留 1 秒再进入下一题。[答错](docs/screenshots/feedback.png)时会停在原题，显示解析并记录错次。
+
+## 答对后自动下一题
+
+在[练习设置](docs/screenshots/settings.png)或「我的」里找到 **答对后自动下一题**。两个入口共用同一份设置，修改后自动保存。
+
+- **想快一点**，选「立即」就会在记下本次作答后直接切题。想看一眼结果，可以选 0.5 秒、1 秒或 2 秒。
+- **想自己定时间**，点「自定义」输入 0 到 60 秒，最多两位小数，例如 1.25 秒。填 0 等同于「立即」。要改已设的自定义时间，点对应的秒数。
+- **想停下来看解析**，倒计时期间点「查看解析」或触碰题目区域，就会取消本次跳转。读完再点「下一题」。关闭开关后，所有题目都由你手动切换，再开启时保留原来的时间。
+
+多选题只在提交且全部选对后跳转。最后一题保留「查看本组结果」按钮。切到后台、退出练习、回看已答题时，倒计时会停止。模拟考试、背题模式和纯看题都按原来的方式翻题。
 
 ## 选择练习方式
 
@@ -98,6 +108,6 @@ bash test.sh "/path/to/questions.xlsx"
 | --- | --- |
 | 读表与答案匹配 | [Tables](app/src/main/java/cn/shiti/glass/Tables.java) · [Biff](app/src/main/java/cn/shiti/glass/Biff.java) · [Import](app/src/main/java/cn/shiti/glass/Import.java) |
 | 抽题、练习断点与本地存储 | [Question](app/src/main/java/cn/shiti/glass/Question.java) · [Round](app/src/main/java/cn/shiti/glass/Round.java) · [Store](app/src/main/java/cn/shiti/glass/Store.java) |
-| 练习与阅读 | [MainActivity](app/src/main/java/cn/shiti/glass/MainActivity.java) · [ReaderFeed](app/src/main/java/cn/shiti/glass/ReaderFeed.java) · [ChoiceCard](app/src/main/java/cn/shiti/glass/ChoiceCard.java) |
+| 练习与阅读 | [MainActivity](app/src/main/java/cn/shiti/glass/MainActivity.java) · [ReaderFeed](app/src/main/java/cn/shiti/glass/ReaderFeed.java) · [ChoiceCard](app/src/main/java/cn/shiti/glass/ChoiceCard.java) · [AdvanceSettings](app/src/main/java/cn/shiti/glass/AdvanceSettings.java) |
 | 界面与光效 | [Dashboard](app/src/main/java/cn/shiti/glass/Dashboard.java) · [Glass](app/src/main/java/cn/shiti/glass/Glass.java) · [Optics](app/src/main/java/cn/shiti/glass/Optics.java) |
 | 自动化测试 | [导入和抽题规则](tests/Rules.java) · [Android 界面和数据库](app/src/test/java/cn/shiti/glass/PracticeTest.java) |

@@ -11,6 +11,7 @@ import android.view.*;
 import android.view.animation.*;
 import android.widget.*;
 import java.util.*;
+import java.util.function.IntConsumer;
 
 public final class MainActivity extends Exchange {
   static final String[] modeIcons = {
@@ -55,20 +56,22 @@ public final class MainActivity extends Exchange {
   void renderConfig(int mode, int size, int ratio, int minutes) {
     page(-1, () -> tab(0), true);
     head("练习设置", back);
-    LinearLayout h = hero(body, 17);
+    LinearLayout h = hero(body, 11);
+    pad(h, 18, 14);
     LinearLayout line = fill(h, row(), 0);
     add(line, badge(modeIcons[mode], blue), 43, 43, 0);
     gap(line, 11);
     flex(line, title(MODES[mode]), W);
-    fill(h, txt(modeNotes[mode], 14, sub, false), 14);
-    LinearLayout options = card(body, 15);
+    fill(h, txt(modeNotes[mode], 14, sub, false), 10);
+    LinearLayout options = card(body, 12);
+    pad(options, 17, 12);
     LinearLayout countRow = fill(options, row(), 0);
     flex(countRow, txt("每组题数", 16, ink, true), W);
     EditText num = numberField(countRow, size);
-    LinearLayout presets = fill(options, row(), 10);
+    LinearLayout presets = fill(options, row(), 5);
     for (int n : new int[] {5, 10, 20, 50, 100})
       flex(presets, link("" + n, () -> num.setText("" + n)), W);
-    divider(options, 8, 4);
+    divider(options, 5, 4);
     LinearLayout chooseCat =
         item(options, "grid", "分类", setupCat.isEmpty() ? "全部分类" : setupCat, blue, 1, () -> {});
     LinearLayout chooseType = item(options, "book", "题型", TYPES[setupType], blue, 6, () -> {});
@@ -80,12 +83,12 @@ public final class MainActivity extends Exchange {
     slider.setMax(20);
     slider.setProgress(ratio / 5);
     if (mode == SMART || mode == RANDOM) {
-      divider(options, 10, 14);
+      divider(options, 6, 10);
       LinearLayout range = fill(options, row(), 0);
       flex(range, txt("混入旧错题", 16, ink, true), W);
       TextView pct = add(range, txt(ratio + "%", 16, blue, true), W, W, 0);
       slider.setContentDescription("混入旧错题百分比");
-      fill(options, slider, 8);
+      fill(options, slider, 5);
       slider.setMinimumHeight(d(36));
       slider.setOnSeekBarChangeListener(
           new SeekBar.OnSeekBarChangeListener() {
@@ -99,8 +102,9 @@ public final class MainActivity extends Exchange {
           });
       fill(options, small("每组内不重复。题量不足时，优先用其他可选题补足。"), 4);
     }
-    divider(options, 14, 3);
+    divider(options, 10, 2);
     toggle(options, "打乱选项顺序", "shuffle", false);
+    if (mode != EXAM && mode != STUDY) AdvanceSettings.addTo(this, options);
     Runnable render =
         () -> renderConfig(mode, number(num, size), slider.getProgress() * 5, number(min, minutes));
     tap(
@@ -431,8 +435,12 @@ public final class MainActivity extends Exchange {
     // Reuse the question, scroll container, header and footer on submit.
     // Appending below the choices does not move any existing content.
     revealAnswer =
-        () -> {
-          if (generation != activityToken) return;
+        delay -> {
+          if (generation != activityToken || session != r || r.pos != at) return;
+          if (delay == 0) {
+            go(at + 1, false);
+            return;
+          }
           refresh.run();
           Question updated = store.get(q.id);
           if (!exam && updated.errors > 0) {
@@ -463,18 +471,21 @@ public final class MainActivity extends Exchange {
                 result,
                 () -> {
                   if (generation != activityToken) return;
+                  cancelAdvance();
                   int y = Math.max(0, panel.getTop() - d(6));
                   if (motion) scroll.smoothScrollTo(0, y);
                   else scroll.scrollTo(0, y);
                 });
             gap(action, 12);
           }
+          TextView remaining = delay > 0 ? center(one(txt("", 11, 0xffeef6ff, false))) : null;
           flex(
               action,
               button(
                   at + 1 == r.ids.length ? "查看本组结果" : "下一题",
                   "arrow",
                   true,
+                  remaining,
                   () -> {
                     if (generation != activityToken) return;
                     if (study) store.commit(r, false);
@@ -485,8 +496,13 @@ public final class MainActivity extends Exchange {
                     } else go(at + 1);
                   }),
               52);
+          if (remaining != null) {
+            pending = new PendingAdvance(remaining, delay);
+            pending.run();
+          }
         };
-    if (locked) revealAnswer.run();
+    // Restoring a saved answer or revisiting a question never restarts the timer.
+    if (locked) revealAnswer.accept(-1);
     else {
       refresh.run();
       if (exam) {
@@ -511,17 +527,94 @@ public final class MainActivity extends Exchange {
     }
   }
 
-  Runnable revealAnswer;
+  private IntConsumer revealAnswer;
+  private PendingAdvance pending;
+
+  private final class PendingAdvance implements Runnable {
+    final Round round = session;
+    final int at = round.pos;
+    final int generation = activityToken;
+    final long deadline;
+    final int delay;
+    final TextView label;
+
+    PendingAdvance(TextView label, int delay) {
+      this.label = label;
+      this.delay = delay;
+      // Hold the label width as the countdown changes or the user stops it.
+      label.setMinWidth(
+          (int) Math.ceil(label.getPaint().measureText(AdvanceSettings.seconds(delay) + " 秒后跳转")));
+      deadline = SystemClock.uptimeMillis() + delay;
+    }
+
+    @Override
+    public void run() {
+      if (pending != this) return;
+      if (generation != activityToken
+          || session != round
+          || round.pos != at
+          || round.done
+          || !playing
+          || isFinishing()
+          || isDestroyed()) {
+        cancelAdvance();
+        return;
+      }
+      long now = SystemClock.uptimeMillis();
+      if (now >= deadline) {
+        pending = null;
+        go(at + 1);
+        return;
+      }
+      // Anchor ticks to the deadline so a busy frame cannot lengthen the delay.
+      int secondsLeft = (int) ((deadline - now + 999) / 1000);
+      label.setText(AdvanceSettings.seconds(Math.min(delay, secondsLeft * 1000)) + " 秒后跳转");
+      handler.postAtTime(this, deadline - (secondsLeft - 1) * 1000L);
+    }
+  }
+
+  private void cancelAdvance() {
+    if (pending == null) return;
+    handler.removeCallbacks(pending);
+    pending.label.setText("点击继续");
+    pending = null;
+  }
+
+  @Override
+  public boolean dispatchTouchEvent(MotionEvent event) {
+    // Stop at touch-down, before a scroll or a slower tap can land on the next question.
+    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) cancelAdvance();
+    return super.dispatchTouchEvent(event);
+  }
+
+  @Override
+  protected void onPause() {
+    cancelAdvance();
+    super.onPause();
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean hasFocus) {
+    super.onWindowFocusChanged(hasFocus);
+    if (!hasFocus) cancelAdvance();
+  }
 
   @Override
   void page(int tab, Runnable up, boolean animate) {
+    cancelAdvance();
     revealAnswer = null;
     super.page(tab, up, animate);
   }
 
   void submit(Question q, int token) {
     Round r = session;
-    if (activityToken != token || r.done || r.locked[r.pos]) return;
+    if (activityToken != token
+        || r == null
+        || r.done
+        || r.mode == EXAM
+        || r.mode == STUDY
+        || r.locked[r.pos]
+        || r.ids[r.pos] != q.id) return;
     if (r.picks[r.pos] == 0) {
       toast("请先选择答案");
       return;
@@ -534,7 +627,8 @@ public final class MainActivity extends Exchange {
                   : HapticFeedbackConstants.REJECT)
               : HapticFeedbackConstants.VIRTUAL_KEY);
     store.commit(r, false);
-    if (revealAnswer != null) revealAnswer.run();
+    boolean canAdvance = r.picks[r.pos] == q.answer && r.pos + 1 < r.ids.length;
+    if (revealAnswer != null) revealAnswer.accept(canAdvance ? AdvanceSettings.delay(prefs) : -1);
   }
 
   void showAnswer(LinearLayout parent, Question q, int pick, String order, boolean study) {
@@ -564,10 +658,14 @@ public final class MainActivity extends Exchange {
   }
 
   void go(int index) {
+    go(index, true);
+  }
+
+  private void go(int index, boolean animate) {
     if (index < 0 || index >= session.ids.length) return;
     session.pos = index;
     store.save(session);
-    quiz(true);
+    quiz(animate);
   }
 
   void countdown(TextView tick, int token) {
