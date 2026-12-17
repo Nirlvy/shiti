@@ -1,0 +1,70 @@
+name: Publish Shiti 1.1.4
+'on':
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-shiti-1-1-4.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Nirlvy/shiti' && github.event.before == '8f21f5a48b76f09c090f8498b4fcd0b1da7c4d58'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Nirlvy/shiti
+      SOURCE: 8f21f5a48b76f09c090f8498b4fcd0b1da7c4d58
+      BLOB: cc90763824626f2df3b447f802266c3cf0214490
+      APK: Shiti-1.1.4.apk
+      SHA256: 35f98ba2b572d3194181d34989eece6fecaa4f11effaa36a675f4547b4dccb89
+    steps:
+      - name: Verify the signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/git/blobs/$BLOB" --jq '.content' | base64 --decode > "$APK"
+          printf '%s  %s\n' "$SHA256" "$APK" | sha256sum --check
+          test "$(git hash-object "$APK")" = "$BLOB"
+          unzip -tq "$APK"
+      - name: Publish the verified file with the matching source tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >notes.md <<'NOTES'
+          ## 拾题 1.1.4
+
+          在下方 Assets 中下载 **Shiti-1.1.4.apk**，适用于 Android 8.0 及以上。使用同一签名的旧版可以直接覆盖安装，保留本地题库、错题和进度。
+
+          ### 答对后自动下一题
+
+          默认答对后显示结果 1 秒，再进入下一题。在「练习设置」或「我的」里可以调整时间，两个入口共用同一份设置。
+
+          - 选「立即」就能直接切题，也可选 0.5 秒、1 秒、2 秒，或自定义 0 到 60 秒，支持两位小数。关闭开关后手动翻题。
+          - 倒计时期间点「查看解析」、触碰题目区域或切到后台，会取消本次跳转。回看已答题时不会自动跳走。
+          - 答错时停在原题。多选题提交且全部答对后才跳转。最后一题仍由你点「查看本组结果」。
+          - 模拟考试、背题模式和纯看题保留原有操作。
+
+          [答对示例](https://github.com/Nirlvy/shiti/blob/v1.1.4/docs/screenshots/correct.png) · [答错示例](https://github.com/Nirlvy/shiti/blob/v1.1.4/docs/screenshots/feedback.png) · [练习设置](https://github.com/Nirlvy/shiti/blob/v1.1.4/docs/screenshots/settings.png)
+
+          应用无需联网，内置 12 道示例题和 Excel 导入模板。
+
+          [使用说明](https://github.com/Nirlvy/shiti/blob/v1.1.4/README.md) · [下载 Excel 模板](https://github.com/Nirlvy/shiti/raw/refs/tags/v1.1.4/app/src/main/assets/template.xlsx)
+
+          **APK SHA-256**
+
+          ```text
+          35f98ba2b572d3194181d34989eece6fecaa4f11effaa36a675f4547b4dccb89
+          ```
+          NOTES
+          gh release create v1.1.4 "$APK" --target "$SOURCE" --title "拾题 1.1.4" --notes-file notes.md --latest
+      - name: Download the published asset and compare every byte
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.1.4 --json tagName,url,isDraft,assets
+          test "$(gh release view v1.1.4 --json isDraft --jq .isDraft)" = false
+          test "$(gh api "repos/$GH_REPO/commits/v1.1.4" --jq .sha)" = "$SOURCE"
+          mkdir -p verify
+          gh release download v1.1.4 --pattern "$APK" --dir verify
+          printf '%s  %s\n' "$SHA256" "verify/$APK" | sha256sum --check
+          cmp -- "$APK" "verify/$APK"
