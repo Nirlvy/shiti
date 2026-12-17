@@ -26,14 +26,13 @@ public final class MainActivity extends Exchange {
     "只从收藏中抽取题目。",
     "重新练习这道题。"
   };
-  int setupMode, setupType;
+  int setupType;
   String setupCat;
 
   void config(int mode, String cat, int type) {
-    setupMode = mode;
     setupCat = cat;
     setupType = type;
-    renderConfig(amount(), mix(), prefs.getInt("minutes", 30));
+    renderConfig(mode, amount(), mix(), prefs.getInt("minutes", 30));
   }
 
   int number(EditText e, int fallback) {
@@ -53,16 +52,14 @@ public final class MainActivity extends Exchange {
     return add(row, edit, 86, 47, 0);
   }
 
-  void renderConfig(int size, int ratio, int minutes) {
+  void renderConfig(int mode, int size, int ratio, int minutes) {
     page(-1, () -> tab(0), true);
     head("练习设置", back);
-    int mode = setupMode;
     LinearLayout h = hero(body, 17);
     LinearLayout line = fill(h, row(), 0);
     add(line, badge(modeIcons[mode], blue), 43, 43, 0);
     gap(line, 11);
     flex(line, title(MODES[mode]), W);
-    add(line, glyph("down", sub), 20, 20, 0);
     fill(h, txt(modeNotes[mode], 14, sub, false), 14);
     LinearLayout options = card(body, 15);
     LinearLayout countRow = fill(options, row(), 0);
@@ -105,24 +102,7 @@ public final class MainActivity extends Exchange {
     divider(options, 14, 3);
     toggle(options, "打乱选项顺序", "shuffle", false);
     Runnable render =
-        () -> renderConfig(number(num, size), slider.getProgress() * 5, number(min, minutes));
-    String[] choices = MODES.clone();
-    choices[ONE] = "纯看题";
-    tap(
-        line,
-        () ->
-            choose(
-                "练习模式",
-                choices,
-                mode,
-                i -> {
-                  if (i == ONE) {
-                    openReader();
-                    return;
-                  }
-                  setupMode = i;
-                  render.run();
-                }));
+        () -> renderConfig(mode, number(num, size), slider.getProgress() * 5, number(min, minutes));
     tap(
         chooseCat,
         () -> {
@@ -185,7 +165,7 @@ public final class MainActivity extends Exchange {
             return;
           }
           if (available == 0) {
-            toast("此范围暂无题目，请更换分类、题型或练习模式");
+            toast("此范围暂无题目，请更换分类或题型");
             return;
           }
           save.run();
@@ -465,7 +445,7 @@ public final class MainActivity extends Exchange {
           if (!study) {
             boolean ok = r.picks[at] == q.answer;
             int color = ok ? good : bad;
-            LinearLayout result = flex(action, glass(row(), 23, false), 52);
+            LinearLayout result = flex(action, Optics.singleLayer(glass(row(), 23, false)), 52);
             result.setGravity(Gravity.CENTER);
             pad(result, 8, 0);
             add(result, glyph(ok ? "check" : "x", color), 20, 20, 0);
@@ -558,7 +538,7 @@ public final class MainActivity extends Exchange {
   }
 
   void showAnswer(LinearLayout parent, Question q, int pick, String order, boolean study) {
-    LinearLayout p = card(parent, 16);
+    LinearLayout p = Optics.singleLayer(card(parent, 16));
     boolean ok = q.answer == pick;
     LinearLayout top = fill(p, row(), 0);
     if (!study) {

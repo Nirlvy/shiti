@@ -544,6 +544,120 @@ public class PracticeTest {
     assertArrayEquals(bottom, bounds(a.fixedBottom));
   }
 
+  private View glassParent(String text) {
+    View view = byText(a.root, text);
+    assertNotNull(text, view);
+    while (!(view.getBackground() instanceof Optics.Lens)) {
+      assertNull(text, view.getBackground());
+      assertTrue(text, view.getParent() instanceof View);
+      view = (View) view.getParent();
+    }
+    return view;
+  }
+
+  private void checkGlass(View view) {
+    assertNull(view.getStateListAnimator());
+    assertNull(view.getOutlineProvider());
+    assertEquals(0, view.getZ(), 0f);
+    assertEquals(View.LAYER_TYPE_SOFTWARE, view.getLayerType());
+    Optics.Lens glass = (Optics.Lens) view.getBackground();
+    int w = view.getWidth(), h = view.getHeight();
+    float radius = Math.min(glass.radius, Math.min(w, h) / 2f);
+    Bitmap panel = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+    glass.setBounds(0, 0, w, h);
+    glass.draw(new Canvas(panel));
+    int[] pixels = new int[w * h];
+    panel.getPixels(pixels, 0, w, 0, 0, w, h);
+    panel.recycle();
+    assertEquals(0, Color.alpha(pixels[0]));
+    int middle = pixels[(h / 2) * w + w / 2];
+    assertTrue(Color.alpha(middle) > 0 && Color.alpha(middle) < 255);
+    assertNotEquals(middle, pixels[w / 2]);
+    // Scan the interior across the previous shadow cutout, excluding only the curved rim.
+    float inside = radius - a.d(3);
+    for (int y = 0; y < h; y++) {
+      float dy = Math.max(0, Math.abs(y + .5f - h / 2f) - (h / 2f - radius));
+      for (int x = 0; x < w; x++) {
+        float dx = Math.max(0, Math.abs(x + .5f - w / 2f) - (w / 2f - radius));
+        if (dx * dx + dy * dy < inside * inside && pixels[y * w + x] != middle)
+          fail("Unexpected band in " + w + "x" + h + " panel at " + x + "," + y);
+      }
+    }
+  }
+
+  @Test
+  public void feedbackIsUniformForCorrectAndWrongAnswers() throws Exception {
+    Import.Batch batch = initSample();
+    Question q = batch.items.get(2);
+    for (int theme : new int[] {1, 2}) {
+      a.prefs.edit().putInt("theme", theme).apply();
+      a.colors();
+      for (boolean correct : new boolean[] {true, false}) {
+        Round round = new Round(a.current, SMART, batch.items, false, 1, "", 0);
+        round.pos = 2;
+        a.session = round;
+        a.store.save(round);
+        a.quiz(false);
+        measure(780, 1688);
+        hit(correct ? "正确" : "错误");
+        String title = correct ? "回答正确" : "回答错误";
+        for (int width : new int[] {720, 780}) {
+          measure(width, 1688);
+          View back = ((ViewGroup) a.fixedTop.getChildAt(0)).getChildAt(0);
+          assertEquals("保存并退出", back.getContentDescription());
+          checkGlass(back);
+          checkGlass(glassParent(title));
+          View status = glassParent("查看解析  ↓");
+          checkGlass(status);
+          assertTrue(status.getContentDescription().toString().startsWith(title));
+          assertEquals(
+              correct ? a.good : a.bad, ((TextView) byText(a.root, title)).getCurrentTextColor());
+        }
+        assertTrue(glassParent("查看解析  ↓").performClick());
+        assertEquals(correct, round.picks[2] == q.answer);
+      }
+    }
+    assertEquals(2, a.store.get(q.id).errors);
+    View result = glassParent("回答错误");
+    result.layout(0, 0, 720, 5000);
+    assertEquals(View.LAYER_TYPE_NONE, result.getLayerType());
+    result.layout(0, 0, 720, 300);
+    assertEquals(View.LAYER_TYPE_SOFTWARE, result.getLayerType());
+  }
+
+  private void selectFilter(String field, int index) {
+    hit(field);
+    android.app.AlertDialog dialog =
+        org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+    assertTrue(dialog.isShowing());
+    ListView list = dialog.getListView();
+    assertTrue(list.performItemClick(list.getAdapter().getView(index, null, list), index, index));
+    assertFalse(dialog.isShowing());
+  }
+
+  @Test
+  public void modeComesFromHomeAndSurvivesFilters() throws Exception {
+    initSample();
+    hit("随机刷题");
+    hit("50");
+    selectFilter("分类", 1);
+    selectFilter("题型", 3);
+    measure(780, 1688);
+    assertFalse(a.setupCat.isEmpty());
+    assertEquals(3, a.setupType);
+    assertNotNull(byText(a.root, "混入旧错题"));
+    findFields(a.body);
+    assertEquals("50", edits.get(0).getText().toString());
+    ViewGroup heading = (ViewGroup) byText(a.root, "随机刷题").getParent();
+    assertFalse(heading.isClickable());
+    assertFalse(heading.performClick());
+    assertEquals(3, heading.getChildCount()); // Icon, spacing and title only.
+    a.onBackPressed();
+    hit("模拟考试");
+    assertNotNull(byText(a.root, "考试时长（分钟）"));
+    assertNull(byText(a.root, "混入旧错题"));
+  }
+
   Bitmap drawCard(ChoiceCard card, int width) {
     card.measure(
         View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),

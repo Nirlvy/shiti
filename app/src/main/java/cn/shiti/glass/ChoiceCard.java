@@ -39,14 +39,11 @@ final class ChoiceCard extends View {
     right = compact ? 0 : a.d(15) + a.d(5) + a.d(20);
     setBackground(null);
     setForeground(null);
-    setStateListAnimator(null);
-    setOutlineProvider(null);
-    setElevation(0);
-    setTranslationZ(0);
+    Optics.disableGlassShadow(this);
+    if (!compact) Optics.singleLayer(this);
     setPadding(0, 0, 0, 0);
     setContentDescription(letter + " " + label);
     setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-    if (Build.VERSION.SDK_INT >= 29) setForceDarkAllowed(false);
     text.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
     text.setTextSize(sp(16));
     text.setColor(a.ink);
@@ -109,11 +106,6 @@ final class ChoiceCard extends View {
   @Override
   protected void onSizeChanged(int w, int h, int oldW, int oldH) {
     if (compact || w <= 0 || h <= 0) return;
-    // Flatten ordinary cards to a single RGBA layer. Never allocate an oversized layer for a long
-    // option.
-    int mode =
-        (long) w * h <= 1500000L && w <= 4096 && h <= 4096 ? LAYER_TYPE_SOFTWARE : LAYER_TYPE_NONE;
-    if (getLayerType() != mode) setLayerType(mode, null);
     float inset = host.d(1) * .5f;
     rim.set(inset, inset, w - inset, h - inset);
     stroke =
@@ -131,7 +123,7 @@ final class ChoiceCard extends View {
 
   int surfaceColor() {
     if (compact) return Color.TRANSPARENT;
-    if (tint == 0) return host.dark ? 0xbf233653 : 0xbaf9fdff;
+    if (tint == 0) return Optics.panelTint(host.dark);
     if (tint == host.good) return host.dark ? 0xe5113e3a : 0xe2dcfbef;
     if (tint == host.bad) return host.dark ? 0xe54a293b : 0xe2ffe7eb;
     return host.dark ? 0xe51b416c : 0xe2e3edff;

@@ -15,6 +15,33 @@ final class Optics {
     return (color & 0xffffff) | (a << 24);
   }
 
+  static int panelTint(boolean night) {
+    return night ? 0xbf233653 : 0xbaf9fdff;
+  }
+
+  // A platform shadow can show its rectangular cutout through translucent glass.
+  // Keep the highlight in the painted rim and leave the view out of Z compositing.
+  static void disableGlassShadow(View v) {
+    v.setStateListAnimator(null);
+    v.setOutlineProvider(null);
+    v.setElevation(0);
+    v.setTranslationZ(0);
+    if (Build.VERSION.SDK_INT >= 29) v.setForceDarkAllowed(false);
+  }
+
+  // Composite each quiz control as one surface. Long explanations can be taller
+  // than the GPU texture limit, so recheck the allocation on every size change.
+  static <T extends View> T singleLayer(T v) {
+    v.addOnLayoutChangeListener(
+        (view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+          int w = r - l, h = b - t;
+          boolean fits = w > 0 && h > 0 && w <= 4096 && h <= 4096 && (long) w * h <= 1500000L;
+          int type = fits ? View.LAYER_TYPE_SOFTWARE : View.LAYER_TYPE_NONE;
+          if (view.getLayerType() != type) view.setLayerType(type, null);
+        });
+    return v;
+  }
+
   static class Sky extends View {
     Bitmap map;
     boolean dark;
@@ -182,7 +209,7 @@ final class Optics {
     }
 
     public void getOutline(Outline out) {
-      out.setRoundRect(getBounds(), radius);
+      out.setEmpty();
     }
 
     public void draw(Canvas c) {
@@ -209,20 +236,21 @@ final class Optics {
           android.util.Log.w("Shiti", "Glass fallback", e);
         }
       }
-      int[] fill;
-      if (color == 0)
-        fill =
-            night
-                ? (strong
+      if (!strong && color == 0) {
+        // Identical to an unselected ChoiceCard. No inner gradient or second fill.
+        p.setColor(panelTint(night));
+      } else {
+        int[] fill =
+            color != 0
+                ? new int[] {color, alpha(color, Math.max(0, Color.alpha(color) - 27)), color}
+                : night
                     ? new int[] {0xa4314769, 0xbb1c2b48, 0xbb233551}
-                    : new int[] {0xcf2a405f, 0xbc1d2a48, 0xc5233555})
-                : strong
-                    ? new int[] {0xc9ffffff, 0x71f5fbff, 0xb5ffffff}
-                    : new int[] {0xdfffffff, 0xacf9fcff, 0xd0ffffff};
-      else fill = new int[] {color, alpha(color, Math.max(0, Color.alpha(color) - 27)), color};
-      p.setColor(0xffffffff);
-      p.setShader(new LinearGradient(0, 0, w * .65f, h, fill, null, CLAMP));
+                    : new int[] {0xc9ffffff, 0x71f5fbff, 0xb5ffffff};
+        p.setColor(Color.WHITE);
+        p.setShader(new LinearGradient(0, 0, w * .65f, h, fill, null, CLAMP));
+      }
       c.drawRoundRect(rect, r, r, p);
+      p.setColor(Color.WHITE);
       rect.inset(d * .52f, d * .52f);
       p.setStyle(Paint.Style.STROKE);
       p.setStrokeWidth(d * 1.04f);

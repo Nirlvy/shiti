@@ -9,7 +9,7 @@ mkdir -p out
 build="$(mktemp -d)"
 trap 'rm -rf "$build"' EXIT
 mkdir -p "$build"/{classes,dex,gen}
-sed 's/<manifest /<manifest package="cn.shiti.glass" android:versionCode="4" android:versionName="1.1.2" /' "$src/AndroidManifest.xml" > "$build/AndroidManifest.xml"
+sed 's/<manifest /<manifest package="cn.shiti.glass" android:versionCode="5" android:versionName="1.1.3" /' "$src/AndroidManifest.xml" > "$build/AndroidManifest.xml"
 "$bt/aapt2" compile --dir "$src/res" -o "$build/res.zip"
 "$bt/aapt2" link --min-sdk-version 26 --target-sdk-version 35 --java "$build/gen" --manifest "$build/AndroidManifest.xml" -I "$a" -A "$src/assets" -o "$build/base.apk" "$build/res.zip"
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$a:$bt/core-lambda-stubs.jar" -d "$build/classes" $(find "$src/java" "$build/gen" -name '*.java')
@@ -22,5 +22,5 @@ if ! test -f "$key"; then
     keytool -genkeypair -keystore "$key" -alias shiti -storetype PKCS12 -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Shiti Android" -storepass:env SHITI_PASS
     chmod 600 "$key"
 fi
-"$bt/apksigner" sign --ks "$key" --ks-pass env:SHITI_PASS --out out/Shiti-1.1.2.apk "$build/release.apk"
-"$bt/apksigner" verify -v out/Shiti-1.1.2.apk
+"$bt/apksigner" sign --ks "$key" --ks-pass env:SHITI_PASS --out out/Shiti-1.1.3.apk "$build/release.apk"
+"$bt/apksigner" verify -v out/Shiti-1.1.3.apk

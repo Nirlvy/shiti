@@ -2,7 +2,7 @@
 
 **把自己的 Excel 或 CSV 题库装进手机，离线刷题。** 拾题是一款原生 Android 应用，支持单选、多选和判断题。无需注册，应用不申请联网权限。
 
-[**下载 Android 安装包 · v1.1.2**](https://github.com/Nirlvy/shiti/releases/download/v1.1.2/Shiti-1.1.2.apk) · [版本说明](https://github.com/Nirlvy/shiti/releases/tag/v1.1.2) · [Excel 导入模板](https://github.com/Nirlvy/shiti/raw/refs/heads/main/app/src/main/assets/template.xlsx) · [CSV 示例](app/src/main/assets/demo.csv)
+[**下载 Android 安装包 · v1.1.3**](https://github.com/Nirlvy/shiti/releases/download/v1.1.3/Shiti-1.1.3.apk) · [版本说明](https://github.com/Nirlvy/shiti/releases/tag/v1.1.3) · [Excel 导入模板](https://github.com/Nirlvy/shiti/raw/refs/heads/main/app/src/main/assets/template.xlsx) · [CSV 示例](app/src/main/assets/demo.csv)
 
 <p align="center">
   <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" width="31%" alt="首页显示已刷题数、正确率和继续练习入口"></a>
@@ -14,8 +14,8 @@
 
 1. 在 **Android 8.0 及以上**设备上安装 APK。打开后，点「先试练 12 道示例题」即可体验。已有题库时，点「选择表格」导入。
 2. 在「导入预览」核对工作表、题型和答案。列名没有认对时，点「调整列」手动指定，再点「确认导入」。已有题库可以追加题目。
-3. 首页点「随机刷题」，设置每组题数和「混入旧错题」的比例。例如一组 10 题、比例 30%，新题和错题都充足时，会抽 7 道新题和 3 道旧错题，同一组内不重复。
-4. 单选和判断题点选后立即判题，多选题选好后点「提交答案」。题目较长时，只需滚动中间区域，顶栏和底部按钮始终留在原位。
+3. 在首页选「随机刷题」，进入[练习设置](docs/screenshots/settings.png)调整每组题数、分类、题型和「混入旧错题」的比例。要切换练习模式，返回首页选择即可。例如一组 10 题、比例 30%，新题和错题都充足时，会抽 7 道新题和 3 道旧错题，同一组内不重复。
+4. 单选和判断题点选后立即判题，多选题选好后点「提交答案」。[答对](docs/screenshots/correct.png)和[答错](docs/screenshots/feedback.png)后都能点左下角「查看解析」。题目较长时，只需滚动中间区域，顶栏和底部按钮留在原位。
 
 ## 选择练习方式
 

@@ -163,6 +163,8 @@ abstract class Glass extends Activity {
 
   TextView txt(String s, float sp, int color, boolean bold) {
     TextView t = new TextView(this);
+    t.setBackground(null);
+    t.getPaint().bgColor = Color.TRANSPARENT;
     t.setText(s);
     t.setTextColor(color);
     t.setTextSize(sp);
@@ -232,11 +234,7 @@ abstract class Glass extends Activity {
   <T extends View> T glass(T v, int radius, boolean refract) {
     if (refract) lenses.add(v);
     v.setBackground(new Optics.Lens(v, sky, radius, 0, refract));
-    v.setElevation(d(refract ? 4 : 1.5f));
-    if (Build.VERSION.SDK_INT >= 28) {
-      v.setOutlineAmbientShadowColor(0xff4061a3);
-      v.setOutlineSpotShadowColor(0xff527cbb);
-    }
+    Optics.disableGlassShadow(v);
     return v;
   }
 
@@ -304,7 +302,7 @@ abstract class Glass extends Activity {
   }
 
   FrameLayout icon(String name, String desc, Runnable r) {
-    FrameLayout v = glass(new FrameLayout(this), 24, false);
+    FrameLayout v = Optics.singleLayer(glass(new FrameLayout(this), 24, false));
     v.setContentDescription(desc);
     v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     v.addView(

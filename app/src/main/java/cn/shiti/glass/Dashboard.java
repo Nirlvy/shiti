@@ -564,7 +564,7 @@ abstract class Dashboard extends Glass {
       divider(data, 5, 5);
     }
     item(data, "import", "恢复题库备份", "恢复为独立题库", blue, 0, () -> export(RESTORE));
-    fill(body, center(small("拾题  1.1.2     离线版")), 23);
+    fill(body, center(small("拾题  1.1.3     离线版")), 23);
   }
 
   Switch toggle(LinearLayout p, String s, String key, boolean fallback) {

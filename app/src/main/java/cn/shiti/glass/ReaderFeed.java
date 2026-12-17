@@ -227,8 +227,6 @@ final class ReaderFeed extends BaseAdapter implements AbsListView.OnScrollListen
     box.removeAllViews();
     box.setPadding(a.d(20), a.d(6), a.d(20), a.d(7));
     LinearLayout card = a.card(box, 0);
-    card.setElevation(0);
-    card.setOutlineProvider(null);
     card.setPadding(a.d(17), a.d(16), a.d(17), a.d(10));
     LinearLayout top = a.fill(card, a.row(), 0);
     a.add(top, a.chip(TYPES[q.type] + "题", a.blue), a.W, a.W, 0);
